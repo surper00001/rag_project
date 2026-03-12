@@ -1,4 +1,7 @@
-"""Redis 异步客户端，用于 refresh token 存储与限流。"""
+"""Redis 异步客户端，用于 refresh token 存储与限流、入库任务状态与分片上传元数据。"""
+import json
+from typing import Any
+
 from redis.asyncio import Redis, from_url
 from app.config import get_settings
 
@@ -68,3 +71,23 @@ async def redis_incr(key: str, ttl_seconds: int | None = None) -> int:
         return n
     except Exception:
         return 0
+
+
+async def redis_set_json(key: str, value: dict[str, Any], ttl_seconds: int | None = None) -> bool:
+    """将 dict 序列化为 JSON 后写入；Redis 不可用时返回 False。"""
+    try:
+        raw = json.dumps(value, ensure_ascii=False)
+    except (TypeError, ValueError):
+        return False
+    return await redis_set(key, raw, ttl_seconds=ttl_seconds)
+
+
+async def redis_get_json(key: str) -> dict[str, Any] | None:
+    """根据 key 读取 JSON 并反序列化为 dict；不存在或 Redis 不可用时返回 None。"""
+    raw = await redis_get(key)
+    if raw is None:
+        return None
+    try:
+        return json.loads(raw)
+    except (TypeError, ValueError):
+        return None

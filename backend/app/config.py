@@ -51,6 +51,15 @@ class Settings(BaseSettings):
     turnstile_site_key: str = ""
     turnstile_secret_key: str = ""
 
+    # 知识库入库：异步入库任务与文件上传
+    ingest_task_ttl_seconds: int = 86400  # 任务状态在 Redis 中的 TTL（24 小时）
+    ingest_upload_max_file_size: int = 50 * 1024 * 1024  # 单文件上传最大 50MB
+    ingest_upload_temp_dir: str = "data/upload_tmp"  # 分片临时目录（相对项目根或绝对路径）
+    ingest_upload_part_size_min: int = 5 * 1024 * 1024  # 分片最小 5MB
+    ingest_upload_part_size_max: int = 100 * 1024 * 1024  # 分片最大 100MB
+    ingest_upload_max_parts: int = 10000  # 单次上传最多分片数
+    ingest_upload_ttl_seconds: int = 86400  # 未完成的分片上传元数据 TTL（24 小时）
+
 
 @lru_cache
 def get_settings() -> Settings:
