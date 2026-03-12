@@ -1,0 +1,131 @@
+"""
+FastAPI 入口：CORS、全局异常处理、统一错误格式、路由挂载。
+"""
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, Request, HTTPException
+from fastapi.responses import JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.openapi.utils import get_openapi
+from scalar_fastapi import get_scalar_api_reference
+
+from app.config import get_settings
+from app.api.v1 import chat as chat_router, rag as rag_router, knowledge as knowledge_router, auth as auth_router
+from app.utils.logging import configure_logging
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """可选：启动时创建数据库表。使用 Alembic 时可关闭。"""
+    try:
+        from app.core.db.init_db import init_db
+        await init_db()
+    except Exception:
+        pass  # 如无 DB 或未安装 pgvector 则忽略
+    yield
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    configure_logging(debug=settings.debug)
+
+    # 关闭默认 Swagger/ReDoc，改用 Scalar 文档
+    app = FastAPI(
+        title=settings.app_name,
+        debug=settings.debug,
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+    )
+
+    # CORS：允许前端（Next.js）跨域
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.exception_handler(HTTPException)
+    async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
+        """4xx/5xx 统一错误体。"""
+        code = "UNAUTHORIZED" if exc.status_code == 401 else "RATE_LIMIT" if exc.status_code == 429 else "ERROR"
+        msg = exc.detail if isinstance(exc.detail, str) else str(exc.detail) if exc.detail else "Error"
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"code": code, "message": msg, "details": None},
+        )
+
+    @app.exception_handler(Exception)
+    async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+        """全局异常：返回统一格式 { code, message, details } 供前端使用。"""
+        code = getattr(exc, "code", "ERROR")
+        message = getattr(exc, "message", str(exc))
+        details = getattr(exc, "details", None)
+        status = getattr(exc, "status_code", 500)
+        return JSONResponse(
+            status_code=status,
+            content={"code": code, "message": message, "details": details},
+        )
+
+    app.include_router(auth_router.router, prefix="/api/v1", tags=["auth"])
+    app.include_router(chat_router.router, prefix="/api/v1", tags=["chat"])
+    app.include_router(rag_router.router, prefix="/api/v1", tags=["rag"])
+    app.include_router(knowledge_router.router, prefix="/api/v1", tags=["knowledge"])
+
+    def custom_openapi():
+        if app.openapi_schema:
+            return app.openapi_schema
+        schema = get_openapi(
+            title=settings.app_name,
+            version="0.1.0",
+            description="AI 项目后端 API：认证、对话、RAG、知识库管理。",
+            routes=app.routes,
+        )
+        schema.setdefault("components", {}).setdefault("securitySchemes", {})[
+            "BearerAuth"
+        ] = {
+            "type": "http",
+            "scheme": "bearer",
+            "bearerFormat": "JWT",
+            "description": "请求头中携带 Access Token：Authorization: Bearer <access_token>",
+        }
+        # 全局声明 BearerAuth；不需要鉴权的接口不传 token 也可调用
+        schema.setdefault("security", []).append({"BearerAuth": []})
+        app.openapi_schema = schema
+        return app.openapi_schema
+
+    app.openapi = custom_openapi  # type: ignore[assignment]
+
+    @app.get("/api-docs/openapi.json", include_in_schema=False)
+    def openapi_json():
+        return app.openapi()
+
+    @app.get("/api-docs/openapi.yaml", include_in_schema=False)
+    def openapi_yaml():
+        import yaml
+
+        return JSONResponse(
+            content=yaml.safe_dump(app.openapi(), sort_keys=False),
+            media_type="application/yaml",
+        )
+
+    @app.get("/docs", include_in_schema=False)
+    def scalar_docs():
+        return get_scalar_api_reference(
+            title=f"{settings.app_name} Docs",
+            openapi_url="/api-docs/openapi.json",
+            show_sidebar=True,
+            hide_models=False,
+            persist_auth=True,
+        )
+
+    @app.get("/health", summary="健康检查")
+    def health():
+        """服务存活检查，返回 ok。"""
+        return {"status": "ok"}
+
+    return app
+
+
+app = create_app()
