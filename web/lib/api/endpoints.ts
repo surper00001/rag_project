@@ -13,4 +13,7 @@ export const endpoints = {
   register: "/api/v1/auth/register",
   refresh: "/api/v1/auth/refresh",
   logout: "/api/v1/auth/logout",
+  /** 当前用户画像与标签（需登录） */
+  profile: "/api/v1/me/profile",
+  tagOptions: "/api/v1/me/tags/options",
 } as const;

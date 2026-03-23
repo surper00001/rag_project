@@ -1,5 +1,5 @@
 """
-通过环境变量加载配置，全项目统一入口。
+通过环境变量加载配置，全项目统一入口。字段名与 .env 中的大写键对应。
 """
 from functools import lru_cache
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -12,25 +12,37 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # API
+    # API 基础
     app_name: str = "API"
     debug: bool = False
 
-    # PostgreSQL（业务数据 + pgvector 向量）
+    # PostgreSQL（业务数据 + pgvector 向量库）
     database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/ai_project"
 
-    # LLM（OpenAI 兼容接口，默认阿里百炼 DashScope 兼容模式）
+    # LLM：OpenAI 兼容接口（默认阿里百炼 DashScope 兼容模式）
     llm_base_url: str = "https://dashscope.aliyuncs.com/compatible-mode/v1"
     llm_api_key: str = ""
     llm_embedding_model: str = "text-embedding-v2"
     llm_chat_model: str = "qwen-turbo"
 
-    # RAG
+    # RAG：分块与检索
     chunk_size: int = 512
     chunk_overlap: int = 64
     retrieval_top_k: int = 5
+    rerank_enabled: bool = False
+    rerank_top_k: int = 5
+    rerank_model_or_url: str = ""  # 配置后可在 rerank 模块接入外部精排 API
 
-    # 上下文
+    # 提示词模板（为空则使用代码内默认）
+    system_prompt_template: str = ""
+    rag_system_prompt_template: str = ""
+
+    # LangSmith：可选，开启后 LangChain 调用会自动上报 trace
+    langsmith_tracing: bool = False
+    langsmith_api_key: str = ""
+    langsmith_project: str = "default"
+
+    # 对话上下文：单次请求携带的历史消息条数上限
     max_history_messages: int = 20
 
     # Redis（C 端：refresh token、限流）
@@ -59,6 +71,12 @@ class Settings(BaseSettings):
     ingest_upload_part_size_max: int = 100 * 1024 * 1024  # 分片最大 100MB
     ingest_upload_max_parts: int = 10000  # 单次上传最多分片数
     ingest_upload_ttl_seconds: int = 86400  # 未完成的分片上传元数据 TTL（24 小时）
+
+    # 管理员初始化：环境变量种子账号（可选）
+    # 配置后，启动时若用户不存在则创建；若存在则仅确保 is_admin=true（不覆盖密码）
+    admin_seed_username: str = ""
+    admin_seed_password: str = ""
+    admin_seed_email: str = ""
 
 
 @lru_cache

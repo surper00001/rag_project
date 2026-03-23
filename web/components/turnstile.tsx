@@ -13,33 +13,25 @@ declare global {
   }
 }
 
-export function TurnstileWidget({ onVerify, onExpire }: { onVerify: (token: string) => void; onExpire?: () => void }) {
+export function TurnstileWidget({ onVerify }: { onVerify: (token: string) => void }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [loaded, setLoaded] = useState(false);
   const widgetIdRef = useRef<string | null>(null);
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
+  const [loaded, setLoaded] = useState(() => {
+    if (!siteKey) return false;
+    if (typeof document === "undefined") return false;
+    return Boolean(document.querySelector(`script[src="${SCRIPT_URL}"]`));
+  });
 
   useEffect(() => {
-    if (!siteKey) {
-      setLoaded(true);
-      return;
-    }
-    if (document.querySelector(`script[src="${SCRIPT_URL}"]`)) {
-      setLoaded(true);
-      return;
-    }
+    if (!siteKey || loaded) return;
     const script = document.createElement("script");
     script.src = SCRIPT_URL;
     script.async = true;
     script.defer = true;
     script.onload = () => setLoaded(true);
     document.head.appendChild(script);
-    return () => {
-      if (widgetIdRef.current && window.turnstile?.remove) {
-        window.turnstile.remove(widgetIdRef.current);
-      }
-    };
-  }, [siteKey]);
+  }, [siteKey, loaded]);
 
   useEffect(() => {
     if (!loaded || !siteKey || !containerRef.current || !window.turnstile) return;
@@ -48,6 +40,11 @@ export function TurnstileWidget({ onVerify, onExpire }: { onVerify: (token: stri
       sitekey: siteKey,
       callback: (token) => onVerify(token),
     });
+    return () => {
+      if (widgetIdRef.current && window.turnstile?.remove) {
+        window.turnstile.remove(widgetIdRef.current);
+      }
+    };
   }, [loaded, siteKey, onVerify]);
 
   if (!siteKey) return null;

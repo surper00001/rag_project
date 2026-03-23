@@ -1,0 +1,51 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Backend: uv run (debug)",
+      "type": "debugpy",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/backend",
+      "program": "${workspaceFolder}/backend/.venv/Scripts/uv.exe",
+      "args": [
+        "run",
+        "uvicorn",
+        "app.main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "3008"
+      ],
+      "envFile": "${workspaceFolder}/backend/.env",
+      "python": [
+        "${workspaceFolder}/backend/.venv/Scripts/python.exe"
+      ],
+      "justMyCode": true,
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Backend: uv run (no debug)",
+      "type": "debugpy",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/backend",
+      "program": "${workspaceFolder}/backend/.venv/Scripts/uv.exe",
+      "args": [
+        "run",
+        "uvicorn",
+        "app.main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "3008"
+      ],
+      "envFile": "${workspaceFolder}/backend/.env",
+      "python": [
+        "${workspaceFolder}/backend/.venv/Scripts/python.exe"
+      ],
+      "justMyCode": true,
+      "console": "integratedTerminal",
+      "noDebug": true
+    }
+  ]
+}
+

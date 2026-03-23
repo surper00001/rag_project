@@ -1,51 +1,30 @@
-import Link from "next/link";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-
 export default function Home() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-8 bg-background p-8">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle>AI Project</CardTitle>
-          <CardDescription>
-            Next.js + TypeScript + Tailwind + shadcn/ui 前端脚手架，后端为
-            Python（含 RAG、数据库等），C 端支持登录、双 Token、人机验证与限流。
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <p className="text-sm text-muted-foreground">
-            请求统一走 <code className="rounded bg-muted px-1">lib/api/client.ts</code>
-            ，类型定义在 <code className="rounded bg-muted px-1">lib/types/</code>，
-            与 Python 后端契约对齐。
-          </p>
-          <div className="flex gap-2">
-            <Link
-              href="/login"
-              className="inline-flex h-8 items-center justify-center rounded-lg bg-primary px-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/80"
-            >
-              登录
-            </Link>
-            <Link
-              href="/register"
-              className="inline-flex h-8 items-center justify-center rounded-lg border border-input bg-background px-2.5 text-sm font-medium hover:bg-muted"
-            >
-              注册
-            </Link>
-            <Link
-              href="/dashboard"
-              className="inline-flex h-8 items-center justify-center rounded-lg bg-secondary px-2.5 text-sm font-medium text-secondary-foreground hover:bg-secondary/80"
-            >
-              控制台
-            </Link>
+    <div className="auth-bg min-h-screen">
+      <div className="auth-bg-motion" aria-hidden />
+
+      <div className="mx-auto flex min-h-screen w-full max-w-3xl items-center p-4 md:p-10">
+        <div className="glass-surface relative w-full p-8 shadow-[0_30px_92px_-54px_rgba(0,0,0,0.8)] md:p-10">
+          <div className="glass-surface-noise" />
+          <div className="glass-surface-edge" />
+          <div className="glass-surface-refraction" aria-hidden />
+
+          <div className="relative">
+            <p className="text-xs font-semibold tracking-wide text-slate-200/75 md:text-sm">应用已切换业务方向</p>
+            <h1 className="mt-4 text-4xl font-semibold leading-tight text-slate-50 md:text-5xl">
+              正在重新设计
+              <br />
+              <span className="text-slate-200/85">新业务软件将逐步上线</span>
+            </h1>
+            <p className="mt-5 text-sm leading-relaxed text-slate-200/70 md:text-base">
+              当前页面用于占位。后端能力（聊天、RAG、知识库管理等）仍可复用到你的新业务场景中。
+            </p>
+            <p className="mt-4 text-xs text-slate-200/60">
+              你可以先在控制台/后端接口上验证逻辑是否满足新需求，然后我们再把前端页面补齐。
+            </p>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }

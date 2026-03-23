@@ -71,7 +71,7 @@ instance.interceptors.response.use(
             refreshing = false;
           }
         } else {
-          return new Promise((resolve, reject) => {
+          return new Promise((resolve) => {
             subscribeRefresh((token: string) => {
               if (original.headers) original.headers.Authorization = `Bearer ${token}`;
               resolve(instance(original));

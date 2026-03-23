@@ -49,6 +49,17 @@ async def get_current_user(
     return user
 
 
+async def get_current_admin(
+    authorization: str | None = Header(None),
+    db: AsyncSession = Depends(get_db),
+) -> User:
+    """依赖：必须是管理员，否则 403。"""
+    user = await get_current_user(authorization=authorization, db=db)
+    if not getattr(user, "is_admin", False):
+        raise HTTPException(status_code=403, detail="Admin required")
+    return user
+
+
 async def get_current_user_optional(
     authorization: str | None = Header(None),
     db: AsyncSession = Depends(get_db),

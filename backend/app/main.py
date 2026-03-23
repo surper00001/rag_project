@@ -1,21 +1,39 @@
 """
 FastAPI 入口：CORS、全局异常处理、统一错误格式、路由挂载。
+启动时可选初始化 DB 表与 LangSmith 环境变量。
 """
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, HTTPException
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
 from scalar_fastapi import get_scalar_api_reference
 
 from app.config import get_settings
-from app.api.v1 import chat as chat_router, rag as rag_router, knowledge as knowledge_router, auth as auth_router
+from app.api.v1 import (
+    chat as chat_router,
+    rag as rag_router,
+    knowledge as knowledge_router,
+    auth as auth_router,
+    admin as admin_router,
+    me as me_router,
+)
 from app.utils.logging import configure_logging
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """可选：启动时创建数据库表。使用 Alembic 时可关闭。"""
+    """
+    应用生命周期：若配置了 LangSmith 则设置环境变量供 LangChain 自动上报 trace；
+    然后尝试初始化数据库表（无 DB 或未安装 pgvector 时忽略）。
+    """
+    settings = get_settings()
+    if settings.langsmith_tracing and settings.langsmith_api_key:
+        import os
+        os.environ["LANGSMITH_TRACING"] = "true"
+        os.environ["LANGSMITH_API_KEY"] = settings.langsmith_api_key
+        os.environ["LANGSMITH_PROJECT"] = settings.langsmith_project or "default"
     try:
         from app.core.db.init_db import init_db
         await init_db()
@@ -68,10 +86,20 @@ def create_app() -> FastAPI:
             content={"code": code, "message": message, "details": details},
         )
 
+    @app.exception_handler(RequestValidationError)
+    async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+        """请求参数校验失败（422）：统一错误体，details 附带字段级错误。"""
+        return JSONResponse(
+            status_code=422,
+            content={"code": "VALIDATION", "message": "参数校验失败", "details": exc.errors()},
+        )
+
     app.include_router(auth_router.router, prefix="/api/v1", tags=["auth"])
     app.include_router(chat_router.router, prefix="/api/v1", tags=["chat"])
     app.include_router(rag_router.router, prefix="/api/v1", tags=["rag"])
     app.include_router(knowledge_router.router, prefix="/api/v1", tags=["knowledge"])
+    app.include_router(admin_router.router, prefix="/api/v1", tags=["admin"])
+    app.include_router(me_router.router, prefix="/api/v1", tags=["me"])
 
     def custom_openapi():
         if app.openapi_schema:

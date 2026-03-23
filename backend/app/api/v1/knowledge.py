@@ -5,12 +5,12 @@ import shutil
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel, Field
 
-from app.api.deps import get_db
+from app.api.deps import get_db, _get_user_from_token
 from app.config import get_settings
 from app.core.document_parser import (
     UnsupportedDocumentError,
@@ -19,6 +19,7 @@ from app.core.document_parser import (
 )
 from app.core.redis_client import redis_delete, redis_get_json, redis_set_json
 from app.models.knowledge import KnowledgeBase
+from app.services.audit_log import write_user_log
 from app.services.knowledge_base import create_knowledge_base, ingest_document
 from app.services.ingest_task import (
     INGEST_TASK_KEY_PREFIX,
@@ -84,19 +85,38 @@ async def _ensure_kb_exists(db: AsyncSession, knowledge_base_id: str) -> None:
 @router.post("/knowledge", summary="创建知识库", description="新建一个知识库，返回 id、名称与创建时间。")
 async def create_kb(
     body: CreateKBRequest,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ):
     """创建新知识库。"""
     kb = await create_knowledge_base(db, name=body.name)
     await db.refresh(kb)
+    user = await _get_user_from_token(request.headers.get("Authorization"), db)
+    await write_user_log(
+        db,
+        user_id=user.id if user else None,
+        action="knowledge.create",
+        request=request,
+        status_code=200,
+        meta={"knowledge_base_id": kb.id, "name": kb.name},
+    )
     return {"id": kb.id, "name": kb.name, "created_at": kb.created_at.isoformat()}
 
 
 @router.get("/knowledge", summary="知识库列表", description="获取所有知识库列表，按创建时间倒序。")
-async def list_kbs(db: AsyncSession = Depends(get_db)):
+async def list_kbs(request: Request, db: AsyncSession = Depends(get_db)):
     """列出所有知识库。"""
     r = await db.execute(select(KnowledgeBase).order_by(KnowledgeBase.created_at.desc()))
     bases = r.scalars().all()
+    user = await _get_user_from_token(request.headers.get("Authorization"), db)
+    await write_user_log(
+        db,
+        user_id=user.id if user else None,
+        action="knowledge.list",
+        request=request,
+        status_code=200,
+        meta={"count": len(bases)},
+    )
     return [
         {"id": b.id, "name": b.name, "created_at": b.created_at.isoformat()}
         for b in bases
@@ -106,6 +126,7 @@ async def list_kbs(db: AsyncSession = Depends(get_db)):
 @router.post("/knowledge/ingest", summary="文档入库（JSON）", description="将文档分块、向量化后写入向量库与 PG 元数据。")
 async def ingest_doc(
     body: IngestDocumentRequest,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ):
     """文档入库：分块、向量化、写入向量库与 PG 元数据。"""
@@ -117,6 +138,15 @@ async def ingest_doc(
         path=body.path,
     )
     await db.refresh(doc)
+    user = await _get_user_from_token(request.headers.get("Authorization"), db)
+    await write_user_log(
+        db,
+        user_id=user.id if user else None,
+        action="knowledge.ingest_json",
+        request=request,
+        status_code=200,
+        meta={"knowledge_base_id": body.knowledge_base_id, "document_id": doc.id, "name": doc.name},
+    )
     return {"id": doc.id, "name": doc.name, "status": doc.status}
 
 
@@ -130,6 +160,7 @@ async def ingest_doc(
     status_code=202,
 )
 async def ingest_upload(
+    request: Request,
     file: UploadFile = File(..., description="文件（.txt 或 .docx）"),
     knowledge_base_id: str = Form(..., description="目标知识库 ID"),
     name: str | None = Form(None, description="文档名称，不传则用文件名"),
@@ -165,6 +196,16 @@ async def ingest_upload(
         },
         ttl_seconds=settings.ingest_task_ttl_seconds,
     )
+    user = await _get_user_from_token(request.headers.get("Authorization"), db) if request is not None else None
+    if request is not None:
+        await write_user_log(
+            db,
+            user_id=user.id if user else None,
+            action="knowledge.ingest_upload",
+            request=request,
+            status_code=202,
+            meta={"knowledge_base_id": knowledge_base_id, "task_id": task_id, "filename": file.filename, "name": doc_name},
+        )
     return {"task_id": task_id}
 
 
@@ -176,11 +217,20 @@ async def ingest_upload(
     summary="查询入库任务状态",
     description="轮询异步入库任务状态与进度。",
 )
-async def get_ingest_task(task_id: str):
+async def get_ingest_task(task_id: str, request: Request, db: AsyncSession = Depends(get_db)):
     """返回任务状态：status、progress、message、document_id（完成时）、error（失败时）。"""
     data = await redis_get_json(f"{INGEST_TASK_KEY_PREFIX}{task_id}")
     if data is None:
         raise HTTPException(status_code=404, detail="任务不存在或已过期")
+    user = await _get_user_from_token(request.headers.get("Authorization"), db)
+    await write_user_log(
+        db,
+        user_id=user.id if user else None,
+        action="knowledge.ingest_task_status",
+        request=request,
+        status_code=200,
+        meta={"task_id": task_id, "status": data.get("status")},
+    )
     return data
 
 
@@ -192,7 +242,7 @@ async def get_ingest_task(task_id: str):
     summary="分片上传初始化",
     description="创建一次分片上传，返回 upload_id；后续按 part_number 上传分片，最后 complete。",
 )
-async def upload_init(body: UploadInitRequest, db: AsyncSession = Depends(get_db)):
+async def upload_init(body: UploadInitRequest, request: Request, db: AsyncSession = Depends(get_db)):
     """初始化分片上传，返回 upload_id 与过期时间。"""
     await _ensure_kb_exists(db, body.knowledge_base_id)
     settings = get_settings()
@@ -211,6 +261,15 @@ async def upload_init(body: UploadInitRequest, db: AsyncSession = Depends(get_db
         meta,
         ttl_seconds=settings.ingest_upload_ttl_seconds,
     )
+    user = await _get_user_from_token(request.headers.get("Authorization"), db)
+    await write_user_log(
+        db,
+        user_id=user.id if user else None,
+        action="knowledge.upload_init",
+        request=request,
+        status_code=200,
+        meta={"knowledge_base_id": body.knowledge_base_id, "upload_id": upload_id, "filename": meta.get("filename")},
+    )
     return {
         "upload_id": upload_id,
         "expires_at": f"TTL {settings.ingest_upload_ttl_seconds}s",
@@ -226,6 +285,8 @@ async def upload_part(
     upload_id: str,
     part_number: int,
     body: bytes,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
 ):
     """接收一个分片，写入临时目录并记录到 Redis。"""
     settings = get_settings()
@@ -250,6 +311,15 @@ async def upload_part(
             meta,
             ttl_seconds=settings.ingest_upload_ttl_seconds,
         )
+    user = await _get_user_from_token(request.headers.get("Authorization"), db)
+    await write_user_log(
+        db,
+        user_id=user.id if user else None,
+        action="knowledge.upload_part",
+        request=request,
+        status_code=200,
+        meta={"upload_id": upload_id, "part_number": part_number, "size": len(body)},
+    )
     return {"upload_id": upload_id, "part_number": part_number}
 
 
@@ -259,7 +329,7 @@ async def upload_part(
     description="合并所有分片、解析并创建异步入库任务，返回 task_id。",
     status_code=202,
 )
-async def upload_complete(body: UploadCompleteRequest):
+async def upload_complete(body: UploadCompleteRequest, request: Request, db: AsyncSession = Depends(get_db)):
     """合并分片为单文件，解析后异步入库，返回 task_id。"""
     upload_id = body.upload_id
     meta = await redis_get_json(f"{INGEST_UPLOAD_KEY_PREFIX}{upload_id}")
@@ -307,6 +377,15 @@ async def upload_complete(body: UploadCompleteRequest):
         },
         ttl_seconds=settings.ingest_task_ttl_seconds,
     )
+    user = await _get_user_from_token(request.headers.get("Authorization"), db)
+    await write_user_log(
+        db,
+        user_id=user.id if user else None,
+        action="knowledge.upload_complete",
+        request=request,
+        status_code=202,
+        meta={"upload_id": upload_id, "task_id": task_id, "knowledge_base_id": meta.get("knowledge_base_id"), "filename": filename},
+    )
     return {"task_id": task_id}
 
 
@@ -315,7 +394,7 @@ async def upload_complete(body: UploadCompleteRequest):
     summary="放弃分片上传",
     description="删除 upload_id 对应的分片与元数据。",
 )
-async def upload_abort(upload_id: str):
+async def upload_abort(upload_id: str, request: Request, db: AsyncSession = Depends(get_db)):
     """放弃上传，删除 Redis 与临时分片文件。"""
     meta = await redis_get_json(f"{INGEST_UPLOAD_KEY_PREFIX}{upload_id}")
     await redis_delete(f"{INGEST_UPLOAD_KEY_PREFIX}{upload_id}")
@@ -323,4 +402,13 @@ async def upload_abort(upload_id: str):
     upload_dir = temp_base / upload_id
     if upload_dir.is_dir():
         shutil.rmtree(upload_dir, ignore_errors=True)
+    user = await _get_user_from_token(request.headers.get("Authorization"), db)
+    await write_user_log(
+        db,
+        user_id=user.id if user else None,
+        action="knowledge.upload_abort",
+        request=request,
+        status_code=200,
+        meta={"upload_id": upload_id, "knowledge_base_id": (meta or {}).get("knowledge_base_id")},
+    )
     return {"ok": True}

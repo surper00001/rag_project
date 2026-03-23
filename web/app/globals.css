@@ -8,19 +8,20 @@
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
+  /* 主色：高级灰蓝（避免“亮蓝塑料感”） */
+  --primary: oklch(0.56 0.17 255);
+  --primary-foreground: oklch(0.985 0.01 255);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
   --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --accent: oklch(0.965 0.02 255);
+  --accent-foreground: oklch(0.22 0.03 255);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.985 0 0);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --ring: oklch(0.72 0.14 255);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -36,6 +37,39 @@
   --sidebar-ring: oklch(0.708 0 0);
 }
 
+.theme-ocean {
+  /* 深海蓝（截图风格） */
+  --primary: oklch(0.56 0.17 255);
+  --primary-foreground: oklch(0.985 0.01 255);
+  --accent: oklch(0.965 0.02 255);
+  --accent-foreground: oklch(0.22 0.03 255);
+  --ring: oklch(0.72 0.14 255);
+  --glassTint: oklch(0.22 0.04 255);
+  --glassGlow: oklch(0.74 0.16 255);
+}
+
+.theme-violet {
+  /* 紫雾：更偏 AI/未来，但克制 */
+  --primary: oklch(0.58 0.18 300);
+  --primary-foreground: oklch(0.985 0.01 300);
+  --accent: oklch(0.965 0.02 305);
+  --accent-foreground: oklch(0.22 0.03 305);
+  --ring: oklch(0.74 0.14 300);
+  --glassTint: oklch(0.22 0.05 300);
+  --glassGlow: oklch(0.74 0.16 300);
+}
+
+.theme-slate {
+  /* 暖灰：更商务、更“低打扰” */
+  --primary: oklch(0.52 0.02 255);
+  --primary-foreground: oklch(0.985 0 0);
+  --accent: oklch(0.96 0.01 260);
+  --accent-foreground: oklch(0.22 0.01 260);
+  --ring: oklch(0.68 0.04 255);
+  --glassTint: oklch(0.22 0.01 255);
+  --glassGlow: oklch(0.78 0.03 255);
+}
+
 .dark {
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
@@ -43,19 +77,14 @@
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.269 0 0);
   --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
   --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.371 0 0);
-  --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.985 0 0);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
@@ -69,6 +98,36 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.439 0 0);
+}
+
+.dark.theme-ocean {
+  --primary: oklch(0.74 0.16 255);
+  --primary-foreground: oklch(0.16 0.02 255);
+  --accent: oklch(0.3 0.03 255);
+  --accent-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.62 0.14 255);
+  --glassTint: oklch(0.22 0.04 255);
+  --glassGlow: oklch(0.74 0.16 255);
+}
+
+.dark.theme-violet {
+  --primary: oklch(0.75 0.16 300);
+  --primary-foreground: oklch(0.16 0.02 300);
+  --accent: oklch(0.32 0.04 300);
+  --accent-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.64 0.14 300);
+  --glassTint: oklch(0.22 0.05 300);
+  --glassGlow: oklch(0.75 0.16 300);
+}
+
+.dark.theme-slate {
+  --primary: oklch(0.78 0.03 255);
+  --primary-foreground: oklch(0.18 0.01 255);
+  --accent: oklch(0.3 0.01 260);
+  --accent-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.62 0.05 255);
+  --glassTint: oklch(0.22 0.01 255);
+  --glassGlow: oklch(0.78 0.03 255);
 }
 
 @theme inline {
@@ -102,4 +161,295 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/* 登录/注册页背景：暗底 + 克制主光（更贴 UI 图） */
+.auth-bg {
+  position: relative;
+  isolation: isolate;
+  background:
+    /* Layer_1: 主/辅光（静态） */
+    radial-gradient(1100px 640px at 14% 22%, color-mix(in oklch, var(--primary) 24%, transparent), transparent 62%),
+    radial-gradient(920px 560px at 86% 10%, color-mix(in oklch, var(--primary) 14%, transparent), transparent 64%),
+    /* Layer_0: 远景雾化（静态，增加空气感） */
+    radial-gradient(1400px 900px at 50% 118%, rgba(255, 255, 255, 0.06), transparent 68%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 28%),
+    linear-gradient(180deg, color-mix(in oklch, var(--background) 96%, black), var(--background));
+}
+
+.auth-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  /* Layer_2: 摄影感细颗粒（静态、低对比，只在暗部出现） */
+  opacity: 0.055;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.08) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.06) 0 1px, transparent 1px 4px),
+    radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.06), transparent 36%),
+    radial-gradient(circle at 78% 18%, rgba(255, 255, 255, 0.05), transparent 40%);
+  background-size: 220px 220px, 260px 260px, 100% 100%, 100% 100%;
+  filter: blur(0.25px);
+  mask-image: radial-gradient(closest-side, transparent 55%, black 100%);
+  -webkit-mask-image: radial-gradient(closest-side, transparent 55%, black 100%);
+}
+
+.auth-bg::after {
+  /* 暗角收边（vignette）：对标 UI 图的“沉” */
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(1200px 820px at 50% 40%, transparent 54%, rgba(0, 0, 0, 0.68) 100%),
+    radial-gradient(920px 540px at 50% 112%, rgba(0, 0, 0, 0.58), transparent 56%),
+    radial-gradient(980px 740px at 92% 72%, rgba(0, 0, 0, 0.35), transparent 60%);
+  opacity: 0.92;
+}
+
+@keyframes authBgDrift {
+  0% {
+    transform: translate3d(-1.5%, -1.2%, 0) scale(1.05);
+    opacity: 0.14;
+  }
+  50% {
+    transform: translate3d(1.8%, 1.4%, 0) scale(1.05);
+    opacity: 0.18;
+  }
+  100% {
+    transform: translate3d(-1.5%, -1.2%, 0) scale(1.05);
+    opacity: 0.14;
+  }
+}
+
+/* Layer_3: 唯一动画层（只动 transform/opacity，走合成线程） */
+.auth-bg-motion {
+  position: absolute;
+  inset: -12%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(900px 700px at 18% 28%, color-mix(in oklch, var(--primary) 12%, transparent), transparent 62%),
+    radial-gradient(820px 620px at 78% 20%, rgba(255, 255, 255, 0.05), transparent 64%);
+  transform: translate3d(0, 0, 0) scale(1.05);
+  opacity: 0.16;
+  will-change: transform, opacity;
+  animation: authBgDrift 34s ease-in-out infinite;
+}
+
+@media (max-width: 768px) {
+  /* 移动端更克制：降低动画存在感 */
+  .auth-bg-motion {
+    opacity: 0.10;
+    animation-duration: 40s;
+  }
+  .auth-bg::before {
+    opacity: 0.045;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-bg-motion {
+    animation: none;
+    opacity: 0 !important;
+  }
+}
+
+@keyframes liquidDrift {
+  0% {
+    background-position:
+      0% 0%,
+      100% 60%,
+      40% 120%;
+  }
+  50% {
+    background-position:
+      120% 30%,
+      -30% 40%,
+      60% -10%;
+  }
+  100% {
+    background-position:
+      0% 0%,
+      100% 60%,
+      40% 120%;
+  }
+}
+
+/* 真玻璃：半透明 + 边缘高光(Fresnel感) + 微噪点 + 内阴影 */
+.glass-surface {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.glass-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(900px 420px at 50% 0%, rgba(255, 255, 255, 0.14), transparent 60%),
+    radial-gradient(900px 520px at 18% 22%, color-mix(in oklch, var(--glassGlow) 22%, transparent), transparent 62%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.62));
+  opacity: 1;
+}
+
+.glass-surface::after {
+  /* 液态 shimmer：默认隐藏，hover/focus-within 才出现 */
+  content: "";
+  position: absolute;
+  inset: -30%;
+  pointer-events: none;
+  opacity: 0;
+  mix-blend-mode: screen;
+  filter: blur(14px) saturate(1.08);
+  background:
+    radial-gradient(40% 36% at 20% 30%, color-mix(in oklch, var(--glassGlow) 35%, transparent), transparent 62%),
+    radial-gradient(38% 34% at 70% 42%, rgba(255, 255, 255, 0.10), transparent 64%),
+    radial-gradient(44% 38% at 55% 75%, color-mix(in oklch, var(--glassGlow) 22%, transparent), transparent 66%);
+  background-size: 180% 180%, 200% 200%, 220% 220%;
+  transition: opacity 500ms ease;
+  animation: liquidDrift 12s ease-in-out infinite;
+}
+
+.glass-surface:hover::after,
+.glass-surface:focus-within::after {
+  opacity: 0.35;
+}
+
+.glass-surface--hero::after {
+  opacity: 0;
+}
+.glass-surface--hero:hover::after {
+  opacity: 0.48;
+}
+
+.glass-surface--form:hover::after,
+.glass-surface--form:focus-within::after {
+  opacity: 0.28;
+}
+
+.glass-surface-noise {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.08;
+  background-image: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.22) 1px, transparent 0);
+  background-size: 18px 18px;
+}
+
+.glass-surface-edge {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 1rem;
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
+    inset 0 -1px 0 0 rgba(0, 0, 0, 0.45);
+}
+
+/* 极轻折射层：边缘高光带一点「弯曲」，不抢戏 */
+.glass-surface-refraction {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.glass-surface-refraction::before {
+  content: "";
+  position: absolute;
+  inset: -4%;
+  border-radius: inherit;
+  background:
+    linear-gradient(165deg, rgba(255, 255, 255, 0.07) 0%, transparent 22%),
+    linear-gradient(255deg, color-mix(in oklch, var(--glassGlow) 14%, transparent) 0%, transparent 28%),
+    radial-gradient(ellipse 80% 50% at 20% 0%, rgba(255, 255, 255, 0.05), transparent 50%);
+  mask-image: radial-gradient(ellipse 120% 120% at 50% 50%, transparent 70%, black 100%);
+  -webkit-mask-image: radial-gradient(ellipse 120% 120% at 50% 50%, transparent 70%, black 100%);
+  opacity: 0.95;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-surface::after {
+    animation: none;
+    opacity: 0 !important;
+  }
+}
+
+/* 输入 focus 光晕：用 data-phase 控制落点；仅在 focus-within 触发，避免无限闪烁 */
+.phase-ring {
+  position: relative;
+}
+.phase-ring::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: calc(var(--radius) + 12px);
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(52% 70% at 50% 55%, color-mix(in oklch, var(--ring) 28%, transparent), transparent 66%),
+    radial-gradient(62% 84% at 50% 55%, color-mix(in oklch, var(--primary) 18%, transparent), transparent 72%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent 58%);
+  filter: blur(10px);
+  transform: translateX(0);
+  transition: opacity 180ms ease, filter 180ms ease;
+}
+.phase-ring:focus-within::before {
+  opacity: 1;
+  filter: blur(12px);
+}
+.phase-ring[data-phase="username"]::before {
+  transform: translateX(-16%);
+}
+.phase-ring[data-phase="password"]::before {
+  transform: translateX(16%);
+}
+.phase-ring[data-phase="button"]::before {
+  transform: translateX(0%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phase-ring::before {
+    transition: none;
+  }
+}
+
+/* Auth 输入材质：更“高级”的玻璃输入框（菲涅尔边缘 + 极淡色散 glow） */
+input[data-slot="input"].auth-input {
+  background:
+    radial-gradient(120% 180% at 50% 0%, rgba(255, 255, 255, 0.06), transparent 52%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.02), rgba(0, 0, 0, 0.18));
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45);
+}
+
+input[data-slot="input"].auth-input:focus-visible {
+  border-color: color-mix(in oklch, var(--ring) 85%, rgba(255, 255, 255, 0.12));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    0 0 0 3px color-mix(in oklch, var(--ring) 24%, transparent),
+    0 10px 26px -18px color-mix(in oklch, var(--primary) 26%, transparent),
+    /* 极淡“色散”：两侧冷暖各一点点，不要彩虹灯 */
+    -10px 0 22px -20px rgba(120, 200, 255, 0.30),
+    10px 0 22px -20px rgba(210, 160, 255, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  input[data-slot="input"].auth-input {
+    transition: none;
+  }
 }
