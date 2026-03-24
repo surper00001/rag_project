@@ -180,3 +180,91 @@ async def admin_list_user_logs(
         ],
     }
 
+
+# ---------- 租户（多租户联调：创建租户、绑定用户） ----------
+
+
+class CreateTenantRequest(BaseModel):
+    """创建租户请求。"""
+
+    name: str = Field(..., description="租户（公司）名称")
+
+
+@router.post(
+    "/admin/tenants",
+    summary="创建租户（管理员）",
+    description="创建后通过 POST /admin/tenants/{tenant_id}/users/{user_id} 将 HR 用户加入租户。",
+)
+async def admin_create_tenant(
+    body: CreateTenantRequest,
+    db: AsyncSession = Depends(get_db),
+    _admin: User = Depends(get_current_admin),
+):
+    from app.models.tenant import Tenant
+
+    t = Tenant(name=body.name.strip())
+    db.add(t)
+    await db.flush()
+    await db.refresh(t)
+    return {
+        "id": t.id,
+        "name": t.name,
+        "created_at": t.created_at.isoformat() if t.created_at else None,
+    }
+
+
+@router.get(
+    "/admin/tenants",
+    summary="租户列表（管理员）",
+    description="按创建时间倒序列出全部租户。",
+)
+async def admin_list_tenants(
+    db: AsyncSession = Depends(get_db),
+    _admin: User = Depends(get_current_admin),
+):
+    from app.models.tenant import Tenant
+
+    r = await db.execute(select(Tenant).order_by(Tenant.created_at.desc()))
+    items = r.scalars().all()
+    return [
+        {
+            "id": x.id,
+            "name": x.name,
+            "created_at": x.created_at.isoformat() if x.created_at else None,
+        }
+        for x in items
+    ]
+
+
+@router.post(
+    "/admin/tenants/{tenant_id}/users/{user_id}",
+    summary="将用户加入租户（管理员）",
+    description="写入 user_tenants；已存在则幂等返回 ok。",
+)
+async def admin_bind_user_to_tenant(
+    tenant_id: str,
+    user_id: str,
+    db: AsyncSession = Depends(get_db),
+    _admin: User = Depends(get_current_admin),
+    role: str | None = Query(None, description="可选角色标记"),
+):
+    from app.models.tenant import Tenant, UserTenant
+
+    tr = await db.execute(select(Tenant).where(Tenant.id == tenant_id))
+    if tr.scalar_one_or_none() is None:
+        raise HTTPException(status_code=404, detail="租户不存在")
+    ur = await db.execute(select(User).where(User.id == user_id))
+    if ur.scalar_one_or_none() is None:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    ex = await db.execute(
+        select(UserTenant).where(
+            UserTenant.user_id == user_id,
+            UserTenant.tenant_id == tenant_id,
+        )
+    )
+    if ex.scalar_one_or_none() is not None:
+        return {"ok": True, "already_member": True}
+    db.add(UserTenant(user_id=user_id, tenant_id=tenant_id, role=role))
+    await db.flush()
+    return {"ok": True, "already_member": False}
+

@@ -25,3 +25,4 @@ class User(Base):
     )
 
     profile = relationship("UserProfile", back_populates="user", uselist=False)
+    tenant_memberships = relationship("UserTenant", back_populates="user")

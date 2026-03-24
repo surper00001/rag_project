@@ -63,6 +63,36 @@ class Settings(BaseSettings):
     turnstile_site_key: str = ""
     turnstile_secret_key: str = ""
 
+    # 认证限流：登录/验证码发送（每分钟）
+    rate_limit_auth_per_minute: int = 10
+    rate_limit_email_code_send_per_minute: int = 5
+
+    # 邮件验证码配置
+    email_code_ttl_seconds: int = 300
+    email_code_resend_seconds: int = 60
+    email_code_daily_limit: int = 20
+
+    # 邮件发送 provider（smtp | aliyun_dm | tencent_ses）
+    email_provider: str = "smtp"
+    email_from: str = "no-reply@example.com"
+
+    # SMTP provider 配置
+    smtp_host: str = ""
+    smtp_port: int = 465
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_use_ssl: bool = True
+
+    # 云厂商邮件 provider 预留配置（阶段2实现）
+    aliyun_dm_access_key_id: str = ""
+    aliyun_dm_access_key_secret: str = ""
+    aliyun_dm_account_name: str = ""
+    tencent_ses_secret_id: str = ""
+    tencent_ses_secret_key: str = ""
+    tencent_ses_region: str = "ap-guangzhou"
+    tencent_ses_from_email_address: str = ""
+    tencent_ses_template_id: int = 0
+
     # 知识库入库：异步入库任务与文件上传
     ingest_task_ttl_seconds: int = 86400  # 任务状态在 Redis 中的 TTL（24 小时）
     ingest_upload_max_file_size: int = 50 * 1024 * 1024  # 单文件上传最大 50MB
@@ -77,6 +107,15 @@ class Settings(BaseSettings):
     admin_seed_username: str = ""
     admin_seed_password: str = ""
     admin_seed_email: str = ""
+
+    # HR 异步任务（Redis 状态 TTL，默认与入库任务一致）
+    hr_task_ttl_seconds: int = 86400
+
+    # Hybrid 检索：向量与关键词融合权重（见 docs/04-rag-strategy.md）
+    hybrid_vector_weight: float = 0.6
+    hybrid_keyword_weight: float = 0.4
+    hybrid_keyword_top_n: int = 10
+    hybrid_vector_top_n: int = 10
 
 
 @lru_cache

@@ -1,14 +1,40 @@
 openapi: 3.1.0
 info:
   title: AI Project API
-  description: AI Project API
+  description: AI 项目后端 API：认证、对话、RAG、知识库（多租户）、HR 业务与异步任务。
   version: 0.1.0
 paths:
+  /api/v1/auth/email-code/send:
+    post:
+      tags:
+      - auth
+      summary: 发送邮箱验证码
+      description: 发送邮箱验证码（用于注册/邮箱登录）。
+      operationId: send_auth_email_code_api_v1_auth_email_code_send_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendEmailCodeRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/auth/login:
     post:
       tags:
       - auth
-      summary: Login
+      summary: 登录
+      description: 用户名密码登录，返回 access_token 与 refresh_token；若配置了 Turnstile 则需传 captcha_token。
       operationId: login_api_v1_auth_login_post
       requestBody:
         content:
@@ -29,11 +55,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/auth/login/email-code:
+    post:
+      tags:
+      - auth
+      summary: 邮箱验证码登录
+      description: 邮箱+验证码登录，返回 access_token 与 refresh_token。
+      operationId: login_by_email_code_api_v1_auth_login_email_code_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailCodeLoginRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/auth/register:
     post:
       tags:
       - auth
-      summary: Register
+      summary: 注册
+      description: 注册新用户，成功后返回 token；若配置了 Turnstile 则需传 captcha_token。
       operationId: register_api_v1_auth_register_post
       requestBody:
         content:
@@ -58,7 +111,9 @@ paths:
     post:
       tags:
       - auth
-      summary: Refresh
+      summary: 刷新令牌
+      description: 用 refresh_token 换取新的 access_token 与 refresh_token；旧 refresh_token
+        将失效。
       operationId: refresh_api_v1_auth_refresh_post
       requestBody:
         content:
@@ -83,7 +138,8 @@ paths:
     post:
       tags:
       - auth
-      summary: Logout
+      summary: 登出
+      description: 提交 refresh_token 使该令牌失效；可选，不传则仅客户端清除本地 token。
       operationId: logout_api_v1_auth_logout_post
       requestBody:
         content:
@@ -107,9 +163,8 @@ paths:
     post:
       tags:
       - chat
-      summary: Chat Endpoint
-      description: 'Chat: context + optional RAG + LLM, persist to PG. Rate limited;
-        auth if auth_required.'
+      summary: 对话
+      description: 基于上下文与可选 RAG 调用 LLM 生成回复并落库；受限流控制；按配置决定是否要求登录。
       operationId: chat_endpoint_api_v1_chat_post
       requestBody:
         content:
@@ -130,12 +185,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/chat/stream:
+    post:
+      tags:
+      - chat
+      summary: 流式对话
+      description: 'SSE 流式返回助手回复；每条 event data 为 JSON { content?: string, done?: bool,
+        message_id?: string }。'
+      operationId: chat_stream_endpoint_api_v1_chat_stream_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/rag/query:
     post:
       tags:
       - rag
-      summary: Rag Query Endpoint
-      description: RAG retrieval only (no LLM).
+      summary: RAG 检索
+      description: 按查询文本在指定知识库中检索相关片段，仅返回检索结果，不调用大模型生成。
       operationId: rag_query_endpoint_api_v1_rag_query_post
       requestBody:
         content:
@@ -157,30 +238,70 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/knowledge:
-    get:
+    post:
       tags:
       - knowledge
-      summary: List Kbs
-      description: List all knowledge bases.
-      operationId: list_kbs_api_v1_knowledge_get
+      summary: 创建知识库
+      description: 在当前租户下新建知识库；需 Authorization 与 X-Tenant-Id。
+      operationId: create_kb_api_v1_knowledge_post
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: X-Tenant-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Tenant-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateKBRequest'
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema: {}
-    post:
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
       tags:
       - knowledge
-      summary: Create Kb
-      description: Create a new knowledge base.
-      operationId: create_kb_api_v1_knowledge_post
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateKBRequest'
-        required: true
+      summary: 知识库列表
+      description: 列出当前租户下知识库，按创建时间倒序。
+      operationId: list_kbs_api_v1_knowledge_get
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: X-Tenant-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Tenant-Id
       responses:
         '200':
           description: Successful Response
@@ -197,15 +318,1258 @@ paths:
     post:
       tags:
       - knowledge
-      summary: Ingest Doc
-      description: 'Ingest a document: chunk, embed, store in vector + PG metadata.'
+      summary: 文档入库（JSON）
+      description: 将文档分块、向量化后写入向量库与 PG 元数据。
       operationId: ingest_doc_api_v1_knowledge_ingest_post
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: X-Tenant-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Tenant-Id
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/IngestDocumentRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/knowledge/ingest/upload:
+    post:
+      tags:
+      - knowledge
+      summary: 文档入库（上传文件）
+      description: 上传 .txt/.docx 文件，后端解析后异步入库，返回 task_id 供轮询进度。
+      operationId: ingest_upload_api_v1_knowledge_ingest_upload_post
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: X-Tenant-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Tenant-Id
+      requestBody:
         required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_ingest_upload_api_v1_knowledge_ingest_upload_post'
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/knowledge/ingest/tasks/{task_id}:
+    get:
+      tags:
+      - knowledge
+      summary: 查询入库任务状态
+      description: 轮询异步入库任务状态与进度。
+      operationId: get_ingest_task_api_v1_knowledge_ingest_tasks__task_id__get
+      parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Task Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: X-Tenant-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Tenant-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/knowledge/ingest/upload/init:
+    post:
+      tags:
+      - knowledge
+      summary: 分片上传初始化
+      description: 创建一次分片上传，返回 upload_id；后续按 part_number 上传分片，最后 complete。
+      operationId: upload_init_api_v1_knowledge_ingest_upload_init_post
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: X-Tenant-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Tenant-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadInitRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/knowledge/ingest/upload/parts/{upload_id}/{part_number}:
+    put:
+      tags:
+      - knowledge
+      summary: 上传分片
+      description: 上传单个分片，body 为二进制内容；part_number 从 1 开始。
+      operationId: upload_part_api_v1_knowledge_ingest_upload_parts__upload_id___part_number__put
+      parameters:
+      - name: upload_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Upload Id
+      - name: part_number
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Part Number
+      - name: body
+        in: query
+        required: true
+        schema:
+          type: string
+          format: binary
+          title: Body
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: X-Tenant-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Tenant-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/knowledge/ingest/upload/complete:
+    post:
+      tags:
+      - knowledge
+      summary: 分片上传完成
+      description: 合并所有分片、解析并创建异步入库任务，返回 task_id。
+      operationId: upload_complete_api_v1_knowledge_ingest_upload_complete_post
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: X-Tenant-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Tenant-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadCompleteRequest'
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/knowledge/ingest/upload/{upload_id}:
+    delete:
+      tags:
+      - knowledge
+      summary: 放弃分片上传
+      description: 删除 upload_id 对应的分片与元数据。
+      operationId: upload_abort_api_v1_knowledge_ingest_upload__upload_id__delete
+      parameters:
+      - name: upload_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Upload Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: X-Tenant-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Tenant-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/users:
+    get:
+      tags:
+      - admin
+      summary: 用户列表（管理员）
+      description: 分页列出用户，可按 username/email 模糊搜索。
+      operationId: admin_list_users_api_v1_admin_users_get
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          description: 搜索关键字（username/email）
+          default: ''
+          title: Q
+        description: 搜索关键字（username/email）
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          description: 页码，从 1 开始
+          default: 1
+          title: Page
+        description: 页码，从 1 开始
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: 每页条数
+          default: 20
+          title: Page Size
+        description: 每页条数
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/users/{user_id}:
+    patch:
+      tags:
+      - admin
+      summary: 修改用户（管理员）
+      description: 仅允许修改 is_active / is_admin；不修改密码与其他字段。
+      operationId: admin_patch_user_api_v1_admin_users__user_id__patch
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: User Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchUserRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/user-logs:
+    get:
+      tags:
+      - admin
+      summary: 用户审计日志（管理员）
+      description: 按 user_id/action/时间范围过滤，分页返回。
+      operationId: admin_list_user_logs_api_v1_admin_user_logs_get
+      parameters:
+      - name: user_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 筛选指定用户
+          title: User Id
+        description: 筛选指定用户
+      - name: action
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 筛选动作（前缀匹配，如 auth.）
+          title: Action
+        description: 筛选动作（前缀匹配，如 auth.）
+      - name: start_at
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          description: 开始时间（ISO 8601）
+          title: Start At
+        description: 开始时间（ISO 8601）
+      - name: end_at
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          description: 结束时间（ISO 8601）
+          title: End At
+        description: 结束时间（ISO 8601）
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          description: 页码，从 1 开始
+          default: 1
+          title: Page
+        description: 页码，从 1 开始
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: 每页条数
+          default: 50
+          title: Page Size
+        description: 每页条数
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/tenants:
+    post:
+      tags:
+      - admin
+      summary: 创建租户（管理员）
+      description: 创建后通过 POST /admin/tenants/{tenant_id}/users/{user_id} 将 HR 用户加入租户。
+      operationId: admin_create_tenant_api_v1_admin_tenants_post
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTenantRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - admin
+      summary: 租户列表（管理员）
+      description: 按创建时间倒序列出全部租户。
+      operationId: admin_list_tenants_api_v1_admin_tenants_get
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/tenants/{tenant_id}/users/{user_id}:
+    post:
+      tags:
+      - admin
+      summary: 将用户加入租户（管理员）
+      description: 写入 user_tenants；已存在则幂等返回 ok。
+      operationId: admin_bind_user_to_tenant_api_v1_admin_tenants__tenant_id__users__user_id__post
+      parameters:
+      - name: tenant_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Id
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: User Id
+      - name: role
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 可选角色标记
+          title: Role
+        description: 可选角色标记
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/me/tags/options:
+    get:
+      tags:
+      - me
+      summary: 获取可选标签（引导页/设置页用）
+      description: 返回所有内置标签按 category 分组，供前端展示多选。
+      operationId: get_tag_options_api_v1_me_tags_options_get
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/me/profile:
+    get:
+      tags:
+      - me
+      summary: 获取当前用户画像
+      description: 返回当前用户的显式/隐式画像与标签列表；无画像时返回空结构。
+      operationId: get_my_profile_api_v1_me_profile_get
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    put:
+      tags:
+      - me
+      summary: 更新当前用户画像
+      description: 更新显式画像与/或显式标签边；无画像行则创建。
+      operationId: update_my_profile_api_v1_me_profile_put
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/me/profile/recompute:
+    post:
+      tags:
+      - me
+      summary: 重新计算隐式画像
+      description: 根据最近 7 天行为日志重算当前用户隐式画像并写回；供定期任务或用户触发。
+      operationId: recompute_my_profile_api_v1_me_profile_recompute_post
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/hr/job-descriptions/generate:
+    post:
+      tags:
+      - hr
+      summary: 异步生成 JD
+      description: 返回 task_id，轮询 GET /hr/tasks/{task_id}；完成时含 job_description_id。
+      operationId: hr_generate_job_description_api_v1_hr_job_descriptions_generate_post
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: X-Tenant-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Tenant-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobDescriptionGenerateRequest'
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskAcceptedResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/hr/rubrics:
+    post:
+      tags:
+      - hr
+      summary: 创建 Rubric
+      operationId: hr_create_rubric_api_v1_hr_rubrics_post
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: X-Tenant-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Tenant-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RubricCreateRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RubricOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - hr
+      summary: Rubric 列表
+      operationId: hr_list_rubrics_api_v1_hr_rubrics_get
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: X-Tenant-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Tenant-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RubricOut'
+                title: Response Hr List Rubrics Api V1 Hr Rubrics Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/hr/rubrics/{rubric_id}:
+    patch:
+      tags:
+      - hr
+      summary: 更新 Rubric
+      operationId: hr_patch_rubric_api_v1_hr_rubrics__rubric_id__patch
+      parameters:
+      - name: rubric_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Rubric Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: X-Tenant-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Tenant-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RubricPatchRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RubricOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/hr/candidates:
+    post:
+      tags:
+      - hr
+      summary: 创建候选人
+      operationId: hr_create_candidate_api_v1_hr_candidates_post
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: X-Tenant-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Tenant-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateCreateRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - hr
+      summary: 候选人列表
+      operationId: hr_list_candidates_api_v1_hr_candidates_get
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Page Size
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: X-Tenant-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Tenant-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CandidateOut'
+                title: Response Hr List Candidates Api V1 Hr Candidates Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/hr/candidates/{candidate_id}:
+    get:
+      tags:
+      - hr
+      summary: 候选人详情
+      operationId: hr_get_candidate_api_v1_hr_candidates__candidate_id__get
+      parameters:
+      - name: candidate_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Candidate Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: X-Tenant-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Tenant-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/hr/candidates/{candidate_id}/resumes:
+    post:
+      tags:
+      - hr
+      summary: 为候选人添加简历文本
+      description: MVP：直接提交解析后的 raw_text；文件解析可走知识库同款 parser 由前端或后续端点扩展。
+      operationId: hr_create_resume_api_v1_hr_candidates__candidate_id__resumes_post
+      parameters:
+      - name: candidate_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Candidate Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: X-Tenant-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Tenant-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResumeCreateRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResumeOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/hr/candidates/{candidate_id}/evaluations:
+    post:
+      tags:
+      - hr
+      summary: 异步简历评估
+      operationId: hr_create_evaluation_api_v1_hr_candidates__candidate_id__evaluations_post
+      parameters:
+      - name: candidate_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Candidate Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: X-Tenant-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Tenant-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvaluationCreateRequest'
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskAcceptedResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - hr
+      summary: 候选人评估列表
+      operationId: hr_list_evaluations_api_v1_hr_candidates__candidate_id__evaluations_get
+      parameters:
+      - name: candidate_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Candidate Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: X-Tenant-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Tenant-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EvaluationOut'
+                title: Response Hr List Evaluations Api V1 Hr Candidates  Candidate
+                  Id  Evaluations Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/hr/candidates/{candidate_id}/status:
+    post:
+      tags:
+      - hr
+      summary: 候选人状态流转
+      operationId: hr_candidate_status_api_v1_hr_candidates__candidate_id__status_post
+      parameters:
+      - name: candidate_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Candidate Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: X-Tenant-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Tenant-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateStatusRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OkResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/hr/tasks/{task_id}:
+    get:
+      tags:
+      - hr
+      summary: 查询 HR 异步任务
+      description: 协议见 docs/03：pending/running/done/failed，失败含 error_code、repair_hint。
+      operationId: hr_get_task_api_v1_hr_tasks__task_id__get
+      parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Task Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: X-Tenant-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Tenant-Id
       responses:
         '200':
           description: Successful Response
@@ -220,7 +1584,8 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
   /health:
     get:
-      summary: Health
+      summary: 健康检查
+      description: 服务存活检查，返回 ok。
       operationId: health_health_get
       responses:
         '200':
@@ -230,6 +1595,117 @@ paths:
               schema: {}
 components:
   schemas:
+    Body_ingest_upload_api_v1_knowledge_ingest_upload_post:
+      properties:
+        file:
+          type: string
+          format: binary
+          title: File
+          description: 文件（.txt 或 .docx）
+        knowledge_base_id:
+          type: string
+          title: Knowledge Base Id
+          description: 目标知识库 ID
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Name
+          description: 文档名称，不传则用文件名
+      type: object
+      required:
+      - file
+      - knowledge_base_id
+      title: Body_ingest_upload_api_v1_knowledge_ingest_upload_post
+    CandidateCreateRequest:
+      properties:
+        name:
+          type: string
+          title: Name
+        email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Email
+        phone:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Phone
+        source:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source
+      type: object
+      required:
+      - name
+      title: CandidateCreateRequest
+    CandidateOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        tenant_id:
+          type: string
+          title: Tenant Id
+        name:
+          type: string
+          title: Name
+        email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Email
+        phone:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Phone
+        source:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source
+        created_at:
+          type: string
+          title: Created At
+        current_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Current Status
+      type: object
+      required:
+      - id
+      - tenant_id
+      - name
+      - email
+      - phone
+      - source
+      - created_at
+      title: CandidateOut
+    CandidateStatusRequest:
+      properties:
+        to_status:
+          type: string
+          title: To Status
+          description: 目标状态
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Note
+        from_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: From Status
+          description: 源状态；不传则取该候选人最近一条历史 to_status，无历史时为 new
+      type: object
+      required:
+      - to_status
+      title: CandidateStatusRequest
     ChatMessage:
       properties:
         id:
@@ -237,23 +1713,28 @@ components:
           - type: string
           - type: 'null'
           title: Id
+          description: 消息 ID
         role:
           type: string
           pattern: ^(user|assistant|system)$
           title: Role
+          description: 角色：user / assistant / system
         content:
           type: string
           title: Content
+          description: 消息内容
         createdAt:
           anyOf:
           - type: string
           - type: 'null'
           title: Createdat
+          description: 创建时间，可选
       type: object
       required:
       - role
       - content
       title: ChatMessage
+      description: 单条对话消息
     ChatRequest:
       properties:
         messages:
@@ -261,40 +1742,156 @@ components:
             $ref: '#/components/schemas/ChatMessage'
           type: array
           title: Messages
+          description: 对话消息列表，按时间顺序
         stream:
           type: boolean
           title: Stream
+          description: 是否流式返回，当前实现为 false
           default: false
         conversation_id:
           anyOf:
           - type: string
           - type: 'null'
           title: Conversation Id
+          description: 会话 ID，不传则新建会话
       type: object
       required:
       - messages
       title: ChatRequest
+      description: 对话请求
     ChatResponse:
       properties:
         message:
           $ref: '#/components/schemas/ChatMessage'
+          description: 助手回复消息
         done:
           type: boolean
           title: Done
+          description: 是否完成，非流式时为 true
           default: true
       type: object
       required:
       - message
       title: ChatResponse
+      description: 对话响应
     CreateKBRequest:
       properties:
         name:
           type: string
           title: Name
+          description: 知识库名称
       type: object
       required:
       - name
       title: CreateKBRequest
+      description: 创建知识库请求
+    CreateTenantRequest:
+      properties:
+        name:
+          type: string
+          title: Name
+          description: 租户（公司）名称
+      type: object
+      required:
+      - name
+      title: CreateTenantRequest
+      description: 创建租户请求。
+    EmailCodeLoginRequest:
+      properties:
+        email:
+          type: string
+          format: email
+          title: Email
+          description: 邮箱地址
+        code:
+          type: string
+          maxLength: 12
+          minLength: 4
+          title: Code
+          description: 邮箱验证码
+        captcha_token:
+          type: string
+          title: Captcha Token
+          description: 人机验证 token（Turnstile），未配置时可为空
+          default: ''
+      type: object
+      required:
+      - email
+      - code
+      title: EmailCodeLoginRequest
+      description: 邮箱验证码登录请求
+    EvaluationCreateRequest:
+      properties:
+        rubric_id:
+          type: string
+          title: Rubric Id
+        standards_kb_ids:
+          items:
+            type: string
+          type: array
+          minItems: 1
+          title: Standards Kb Ids
+        resume_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Resume Id
+        job_description_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Job Description Id
+      type: object
+      required:
+      - rubric_id
+      - standards_kb_ids
+      title: EvaluationCreateRequest
+    EvaluationOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        candidate_id:
+          type: string
+          title: Candidate Id
+        rubric_id:
+          type: string
+          title: Rubric Id
+        job_description_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Job Description Id
+        standards_kb_ids:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Standards Kb Ids
+        evaluation_json:
+          type: string
+          title: Evaluation Json
+        overall_score:
+          anyOf:
+          - type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          - type: 'null'
+          title: Overall Score
+        created_at:
+          type: string
+          title: Created At
+      type: object
+      required:
+      - id
+      - candidate_id
+      - rubric_id
+      - job_description_id
+      - standards_kb_ids
+      - evaluation_json
+      - overall_score
+      - created_at
+      title: EvaluationOut
     HTTPValidationError:
       properties:
         detail:
@@ -309,90 +1906,199 @@ components:
         knowledge_base_id:
           type: string
           title: Knowledge Base Id
+          description: 目标知识库 ID
         name:
           type: string
           title: Name
+          description: 文档名称
         text:
           type: string
           title: Text
+          description: 文档文本内容
         path:
           anyOf:
           - type: string
           - type: 'null'
           title: Path
+          description: 文档路径或来源标识，可选
       type: object
       required:
       - knowledge_base_id
       - name
       - text
       title: IngestDocumentRequest
+      description: 文档入库请求（JSON 文本）
+    JobDescriptionGenerateRequest:
+      properties:
+        knowledge_base_ids:
+          items:
+            type: string
+          type: array
+          minItems: 1
+          title: Knowledge Base Ids
+          description: 标准/制度知识库 ID 列表
+        job_title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Job Title
+          description: 岗位名称
+        department:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Department
+          description: 部门
+        job_level:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Job Level
+          description: 职级
+        requirements_hint:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Requirements Hint
+          description: 补充要求说明
+      type: object
+      required:
+      - knowledge_base_ids
+      title: JobDescriptionGenerateRequest
+      description: 异步生成 JD：指定关联知识库与可选岗位信息。
     LoginRequest:
       properties:
         username:
           type: string
+          maxLength: 32
+          minLength: 2
+          pattern: ^[A-Za-z0-9_\u4e00-\u9fff]{2,32}$
           title: Username
+          description: 用户名仅允许中文/英文/数字/下划线，长度 2～32
         password:
           type: string
+          maxLength: 72
+          minLength: 6
           title: Password
+          description: 密码，6～72 位
         captcha_token:
           type: string
           title: Captcha Token
+          description: 人机验证 token（Turnstile），未配置时可为空
           default: ''
       type: object
       required:
       - username
       - password
       title: LoginRequest
+      description: 登录请求
     LogoutRequest:
       properties:
         refresh_token:
           type: string
           title: Refresh Token
+          description: 要失效的 refresh_token，可选
           default: ''
       type: object
       title: LogoutRequest
+      description: 登出请求
+    OkResponse:
+      properties:
+        ok:
+          type: boolean
+          title: Ok
+          default: true
+      type: object
+      title: OkResponse
+    PatchUserRequest:
+      properties:
+        is_active:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Is Active
+          description: 是否启用
+        is_admin:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Is Admin
+          description: 是否管理员
+      type: object
+      title: PatchUserRequest
+      description: 管理员修改用户：启用/禁用、设置/取消管理员。
+    ProfileResponse:
+      properties:
+        explicit_profile_json:
+          additionalProperties: true
+          type: object
+          title: Explicit Profile Json
+          description: 显式画像（引导页/设置页填写）
+        implicit_profile_json:
+          additionalProperties: true
+          type: object
+          title: Implicit Profile Json
+          description: 隐式画像（系统推断，可开关）
+        tags:
+          items:
+            $ref: '#/components/schemas/TagItem'
+          type: array
+          title: Tags
+          description: 用户标签列表（含 label）
+      type: object
+      title: ProfileResponse
+      description: GET /me/profile 响应：显式/隐式画像与标签列表。
     RAGChunk:
       properties:
         id:
           type: string
           title: Id
+          description: 片段 ID
         text:
           type: string
           title: Text
+          description: 片段文本内容
         score:
           anyOf:
           - type: number
           - type: 'null'
           title: Score
+          description: 与查询的相关度分数，越大越相关
         metadata:
           anyOf:
           - additionalProperties: true
             type: object
           - type: 'null'
           title: Metadata
+          description: 附加元数据
       type: object
       required:
       - id
       - text
       title: RAGChunk
+      description: 检索到的一个文本片段
     RAGQueryRequest:
       properties:
         query:
           type: string
           title: Query
+          description: 查询文本
         top_k:
           type: integer
           title: Top K
+          description: 返回最相关的 top_k 条
           default: 5
         knowledge_base_id:
           anyOf:
           - type: string
           - type: 'null'
           title: Knowledge Base Id
+          description: 知识库 ID，不传则使用默认或全部
       type: object
       required:
       - query
       title: RAGQueryRequest
+      description: RAG 检索请求
     RAGQueryResponse:
       properties:
         chunks:
@@ -400,58 +2106,313 @@ components:
             $ref: '#/components/schemas/RAGChunk'
           type: array
           title: Chunks
+          description: 检索到的片段列表
       type: object
       required:
       - chunks
       title: RAGQueryResponse
+      description: RAG 检索响应
     RefreshRequest:
       properties:
         refresh_token:
           type: string
           title: Refresh Token
+          description: 当前有效的 refresh_token
       type: object
       required:
       - refresh_token
       title: RefreshRequest
+      description: 刷新令牌请求
     RegisterRequest:
       properties:
         username:
           type: string
-          maxLength: 128
+          maxLength: 32
           minLength: 2
+          pattern: ^[A-Za-z0-9_\u4e00-\u9fff]{2,32}$
           title: Username
+          description: 用户名仅允许中文/英文/数字/下划线，长度 2～32
         password:
           type: string
+          maxLength: 72
           minLength: 6
           title: Password
+          description: 密码，6～72 位
         email:
-          anyOf:
-          - type: string
-          - type: 'null'
+          type: string
+          format: email
           title: Email
+          description: 邮箱，必填（需先完成验证码校验）
+        email_code:
+          type: string
+          maxLength: 12
+          minLength: 4
+          title: Email Code
+          description: 邮箱验证码
         captcha_token:
           type: string
           title: Captcha Token
+          description: 人机验证 token（Turnstile），未配置时可为空
           default: ''
       type: object
       required:
       - username
       - password
+      - email
+      - email_code
       title: RegisterRequest
+      description: 注册请求
+    ResumeCreateRequest:
+      properties:
+        filename:
+          type: string
+          title: Filename
+        raw_text:
+          type: string
+          title: Raw Text
+          description: 简历纯文本（或由上游解析后传入）
+      type: object
+      required:
+      - filename
+      - raw_text
+      title: ResumeCreateRequest
+    ResumeOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        candidate_id:
+          type: string
+          title: Candidate Id
+        filename:
+          type: string
+          title: Filename
+        raw_text:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Raw Text
+        parse_error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Parse Error
+        parsed_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Parsed At
+        created_at:
+          type: string
+          title: Created At
+      type: object
+      required:
+      - id
+      - candidate_id
+      - filename
+      - raw_text
+      - parse_error
+      - parsed_at
+      - created_at
+      title: ResumeOut
+    RubricCreateRequest:
+      properties:
+        name:
+          type: string
+          title: Name
+        rubric_json:
+          type: string
+          title: Rubric Json
+          description: 评分口径 JSON 字符串
+        job_description_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Job Description Id
+        pass_threshold:
+          anyOf:
+          - type: number
+          - type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          - type: 'null'
+          title: Pass Threshold
+        interview_threshold:
+          anyOf:
+          - type: number
+          - type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          - type: 'null'
+          title: Interview Threshold
+      type: object
+      required:
+      - name
+      - rubric_json
+      title: RubricCreateRequest
+    RubricOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        tenant_id:
+          type: string
+          title: Tenant Id
+        name:
+          type: string
+          title: Name
+        rubric_json:
+          type: string
+          title: Rubric Json
+        job_description_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Job Description Id
+        pass_threshold:
+          anyOf:
+          - type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          - type: 'null'
+          title: Pass Threshold
+        interview_threshold:
+          anyOf:
+          - type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          - type: 'null'
+          title: Interview Threshold
+        created_at:
+          type: string
+          title: Created At
+        updated_at:
+          type: string
+          title: Updated At
+      type: object
+      required:
+      - id
+      - tenant_id
+      - name
+      - rubric_json
+      - job_description_id
+      - pass_threshold
+      - interview_threshold
+      - created_at
+      - updated_at
+      title: RubricOut
+    RubricPatchRequest:
+      properties:
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Name
+        rubric_json:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Rubric Json
+        job_description_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Job Description Id
+        pass_threshold:
+          anyOf:
+          - type: number
+          - type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          - type: 'null'
+          title: Pass Threshold
+        interview_threshold:
+          anyOf:
+          - type: number
+          - type: string
+            pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+          - type: 'null'
+          title: Interview Threshold
+      type: object
+      title: RubricPatchRequest
+    SendEmailCodeRequest:
+      properties:
+        email:
+          type: string
+          format: email
+          title: Email
+          description: 邮箱地址
+        scene:
+          type: string
+          maxLength: 32
+          minLength: 2
+          title: Scene
+          description: 验证码场景，如 register/login
+        captcha_token:
+          type: string
+          title: Captcha Token
+          description: 人机验证 token（Turnstile），未配置时可为空
+          default: ''
+      type: object
+      required:
+      - email
+      - scene
+      title: SendEmailCodeRequest
+      description: 发送邮箱验证码请求
+    TagItem:
+      properties:
+        key:
+          type: string
+          title: Key
+          description: 标签 key
+        category:
+          type: string
+          title: Category
+          description: 分类：goal/level/weakness/preference/interest/daily_minutes
+        label_zh:
+          type: string
+          title: Label Zh
+          description: 中文展示名
+        source:
+          type: string
+          title: Source
+          description: 来源：explicit | implicit
+        weight:
+          type: number
+          title: Weight
+          description: 权重
+          default: 1.0
+      type: object
+      required:
+      - key
+      - category
+      - label_zh
+      - source
+      title: TagItem
+      description: 用户已选标签项（含标签信息）。
+    TaskAcceptedResponse:
+      properties:
+        task_id:
+          type: string
+          title: Task Id
+          description: 异步任务 ID，轮询 GET /hr/tasks/{task_id}
+      type: object
+      required:
+      - task_id
+      title: TaskAcceptedResponse
     TokenResponse:
       properties:
         access_token:
           type: string
           title: Access Token
+          description: '访问令牌，请求头 Authorization: Bearer <token>'
         refresh_token:
           type: string
           title: Refresh Token
+          description: 刷新令牌，用于换取新的 access_token
         expires_in:
           type: integer
           title: Expires In
+          description: access_token 有效时长，单位秒
         token_type:
           type: string
           title: Token Type
+          description: 令牌类型，固定为 bearer
           default: bearer
       type: object
       required:
@@ -459,6 +2420,61 @@ components:
       - refresh_token
       - expires_in
       title: TokenResponse
+      description: 令牌响应
+    UpdateProfileRequest:
+      properties:
+        explicit_profile_json:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Explicit Profile Json
+          description: 显式画像 JSON，不传则不覆盖
+        tag_keys:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Tag Keys
+          description: 显式选择的标签 key 列表，不传则不更新边
+      type: object
+      title: UpdateProfileRequest
+      description: PUT /me/profile 请求：更新显式画像与标签。
+    UploadCompleteRequest:
+      properties:
+        upload_id:
+          type: string
+          title: Upload Id
+          description: 初始化返回的 upload_id
+      type: object
+      required:
+      - upload_id
+      title: UploadCompleteRequest
+      description: 分片上传完成请求
+    UploadInitRequest:
+      properties:
+        knowledge_base_id:
+          type: string
+          title: Knowledge Base Id
+          description: 目标知识库 ID
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Name
+          description: 文档名称，可选，complete 时可用 filename
+        filename:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Filename
+          description: 最终文件名（含扩展名），用于合并后解析类型
+      type: object
+      required:
+      - knowledge_base_id
+      title: UploadInitRequest
+      description: 分片上传初始化请求
     ValidationError:
       properties:
         loc:
@@ -490,5 +2506,6 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+      description: '请求头中携带 Access Token：Authorization: Bearer <access_token>'
 security:
 - BearerAuth: []

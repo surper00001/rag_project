@@ -1,8 +1,9 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { type PaletteTheme } from "@/lib/design/tokens";
 import { cn } from "@/lib/utils";
-import { usePaletteTheme, type PaletteTheme } from "@/components/palette-theme-provider";
+import { usePaletteTheme } from "@/components/palette-theme-provider";
 
 const items: Array<{ id: PaletteTheme; label: string }> = [
   { id: "ocean", label: "海" },

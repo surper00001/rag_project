@@ -1,0 +1,11 @@
+Alembic 迁移说明
+
+- 在 backend 目录执行：uv run alembic upgrade head
+- 连接串来自 .env 的 DATABASE_URL（env.py 会转为 postgresql+psycopg://）
+- 首条 revision 001_tenant_hr 会执行 migrations/manual/001_tenant_hr.sql（租户、HR 表、knowledge_bases.tenant_id）
+- 亦可仅用 psql 手工执行该 SQL，再执行：uv run alembic stamp 001_tenant_hr
+
+WSL（代码在 /mnt/d 时）：
+- 安装 uv：curl -LsSf https://astral.sh/uv/install.sh | sh ，并把 ~/.local/bin 加入 PATH
+- 若报「.venv … no Python executable」：先执行 bash scripts/bootstrap-wsl-venv.sh（会删掉无效 .venv 并 uv sync），再 source scripts/wsl-dev.sh；或手动 rm -rf .venv 后 export UV_PROJECT_ENVIRONMENT=$HOME/.venvs/ai-project-backend && export PYTHONPATH=. && uv sync
+- 若报 alembic_version 与 pg_type 冲突：export PYTHONPATH=. && uv run python scripts/fix_alembic_version_conflict.py 后再 upgrade

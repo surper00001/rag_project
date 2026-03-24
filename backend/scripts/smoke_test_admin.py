@@ -39,13 +39,45 @@ def main() -> int:
     access = json.loads(raw)["access_token"]
     auth = {"Authorization": f"Bearer {access}"}
 
-    # 3) admin users
+    # 3) admin users（取 admin 用户 id，用于加入租户）
     s, raw = req("GET", "/api/v1/admin/users?page=1&page_size=20", headers=auth)
     print("admin_users_status:", s)
     print("admin_users_body:", raw[:800])
+    if s != 200:
+        return 1
+    users = json.loads(raw).get("items") or []
+    user_id = next((u["id"] for u in users if u.get("username") == "admin"), None)
+    if not user_id and users:
+        user_id = users[0]["id"]
+    if not user_id:
+        print("no user id for tenant bind")
+        return 1
 
-    # 4) knowledge list
-    s, raw = req("GET", "/api/v1/knowledge", headers=auth)
+    # 3b) 创建租户并将当前用户加入（知识库接口需要 X-Tenant-Id）
+    s, raw = req(
+        "POST",
+        "/api/v1/admin/tenants",
+        {"name": "Smoke Tenant"},
+        headers=auth,
+    )
+    print("admin_create_tenant_status:", s)
+    print("admin_create_tenant_body:", raw[:400])
+    if s != 200:
+        return 1
+    tenant_id = json.loads(raw)["id"]
+    s, raw = req(
+        "POST",
+        f"/api/v1/admin/tenants/{tenant_id}/users/{user_id}",
+        headers=auth,
+    )
+    print("admin_bind_tenant_status:", s)
+    print("admin_bind_tenant_body:", raw[:400])
+    if s != 200:
+        return 1
+    tenant_headers = {**auth, "X-Tenant-Id": tenant_id}
+
+    # 4) knowledge list（多租户下须带 X-Tenant-Id）
+    s, raw = req("GET", "/api/v1/knowledge", headers=tenant_headers)
     print("knowledge_list_status:", s)
     print("knowledge_list_body:", raw[:800])
 

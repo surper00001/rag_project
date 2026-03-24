@@ -1,28 +1,22 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
-
-export type PaletteTheme = "ocean" | "violet" | "slate";
+import { paletteThemes, type PaletteTheme, themeClassByPalette } from "@/lib/design/tokens";
 
 const STORAGE_KEY = "palette_theme";
-const THEME_CLASSES: Record<PaletteTheme, string> = {
-  ocean: "theme-ocean",
-  violet: "theme-violet",
-  slate: "theme-slate",
-};
 
 function applyThemeClass(theme: PaletteTheme) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  for (const cls of Object.values(THEME_CLASSES)) root.classList.remove(cls);
-  root.classList.add(THEME_CLASSES[theme]);
+  for (const cls of Object.values(themeClassByPalette)) root.classList.remove(cls);
+  root.classList.add(themeClassByPalette[theme]);
 }
 
 /** 仅客户端调用，用于同步 localStorage 到 state，避免 SSR 与首屏 hydration 不一致 */
 function readStoredTheme(): PaletteTheme {
   if (typeof window === "undefined") return "ocean";
   const raw = window.localStorage.getItem(STORAGE_KEY);
-  if (raw === "ocean" || raw === "violet" || raw === "slate") return raw;
+  if (raw && paletteThemes.includes(raw as PaletteTheme)) return raw as PaletteTheme;
   return "ocean";
 }
 

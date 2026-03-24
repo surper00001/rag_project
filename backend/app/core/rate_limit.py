@@ -15,3 +15,29 @@ async def check_rate_limit_chat(identifier: str) -> tuple[bool, int]:
     n = await redis_incr(key, ttl_seconds=ttl)
     limit = settings.rate_limit_chat_per_minute
     return n <= limit, n
+
+
+async def check_rate_limit_auth(identifier: str) -> tuple[bool, int]:
+    """
+    检查认证接口限流（登录/注册/验证码登录）。
+    返回 (是否允许, 当前已用次数)。
+    """
+    settings = get_settings()
+    key = f"rl:auth:{identifier}"
+    ttl = 60
+    n = await redis_incr(key, ttl_seconds=ttl)
+    limit = settings.rate_limit_auth_per_minute
+    return n <= limit, n
+
+
+async def check_rate_limit_email_code_send(identifier: str) -> tuple[bool, int]:
+    """
+    检查邮箱验证码发送接口限流。
+    返回 (是否允许, 当前已用次数)。
+    """
+    settings = get_settings()
+    key = f"rl:email_code_send:{identifier}"
+    ttl = 60
+    n = await redis_incr(key, ttl_seconds=ttl)
+    limit = settings.rate_limit_email_code_send_per_minute
+    return n <= limit, n

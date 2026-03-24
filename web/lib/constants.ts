@@ -6,3 +6,7 @@ export const PAGINATION = {
   defaultPageSize: 20,
   maxPageSize: 100,
 } as const;
+
+export const STORAGE_KEYS = {
+  tenantId: "active_tenant_id",
+} as const;

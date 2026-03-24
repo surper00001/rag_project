@@ -8,11 +8,18 @@ from app.core.db.base import Base
 
 
 class KnowledgeBase(Base):
-    """知识库表：名称、创建时间。"""
+    """
+    知识库表：归属租户（tenant_id），名称、创建时间。
+    见 docs/01-tenant-and-data-model：KB 必须可按租户隔离；所有按 knowledge_base_id 的操作须校验 tenant。
+    """
+
     __tablename__ = "knowledge_bases"
 
     id: Mapped[str] = mapped_column(
         String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id", ondelete="CASCADE"), index=True
     )
     name: Mapped[str] = mapped_column(String(256))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

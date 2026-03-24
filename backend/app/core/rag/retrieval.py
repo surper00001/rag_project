@@ -1,6 +1,8 @@
 """
 检索流程：查询文本 -> 向量化 -> 向量库检索 -> 可选重排序（rerank）-> 返回 top_k 片段。
 供 RAG 服务与对话链使用。
+
+HR / 多 KB 场景请优先使用 app.core.rag.hybrid.hybrid_retrieve 与 orchestrator（docs/04：Hybrid + Small-to-Big）。
 """
 from app.config import get_settings
 from app.core.embedding import embed_query

@@ -18,6 +18,7 @@ from app.api.v1 import (
     auth as auth_router,
     admin as admin_router,
     me as me_router,
+    hr as hr_router,
 )
 from app.utils.logging import configure_logging
 
@@ -100,6 +101,7 @@ def create_app() -> FastAPI:
     app.include_router(knowledge_router.router, prefix="/api/v1", tags=["knowledge"])
     app.include_router(admin_router.router, prefix="/api/v1", tags=["admin"])
     app.include_router(me_router.router, prefix="/api/v1", tags=["me"])
+    app.include_router(hr_router.router, prefix="/api/v1")
 
     def custom_openapi():
         if app.openapi_schema:
@@ -107,7 +109,7 @@ def create_app() -> FastAPI:
         schema = get_openapi(
             title=settings.app_name,
             version="0.1.0",
-            description="AI 项目后端 API：认证、对话、RAG、知识库管理。",
+            description="AI 项目后端 API：认证、对话、RAG、知识库（多租户）、HR 业务与异步任务。",
             routes=app.routes,
         )
         schema.setdefault("components", {}).setdefault("securitySchemes", {})[

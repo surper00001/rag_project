@@ -4,16 +4,12 @@
 
 import axios, { type AxiosRequestConfig, type RawAxiosRequestHeaders } from "axios";
 import { getAccessToken, getRefreshToken, setTokens, clearTokens } from "@/lib/auth";
+import { STORAGE_KEYS } from "@/lib/constants";
+import { type ApiError } from "@/lib/api/errors";
 import { endpoints } from "./endpoints";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 const DEFAULT_TIMEOUT_MS = 30_000;
-
-export type ApiError = {
-  code: string;
-  message: string;
-  details?: unknown;
-};
 
 const instance = axios.create({
   baseURL: BASE_URL,
@@ -27,6 +23,10 @@ instance.interceptors.request.use((config) => {
   const token = getAccessToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
+  }
+  if (typeof window !== "undefined") {
+    const tenantId = window.localStorage.getItem(STORAGE_KEYS.tenantId);
+    if (tenantId) config.headers["X-Tenant-Id"] = tenantId;
   }
   return config;
 });

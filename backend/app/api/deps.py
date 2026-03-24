@@ -1,11 +1,15 @@
-"""通用依赖：get_db、get_current_user 等。"""
+"""通用依赖：get_db、get_current_user、当前租户上下文（X-Tenant-Id）等。"""
 from collections.abc import AsyncGenerator
+from dataclasses import dataclass
+
 from fastapi import Depends, Header, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db.session import async_session_maker
+from app.core.hr_errors import TENANT_FORBIDDEN
 from app.core.security import decode_access_token
+from app.models.tenant import UserTenant
 from app.models.user import User
 
 
@@ -66,3 +70,37 @@ async def get_current_user_optional(
 ) -> User | None:
     """依赖：已登录则返回用户，未登录返回 None。"""
     return await _get_user_from_token(authorization, db)
+
+
+@dataclass(frozen=True)
+class TenantUserContext:
+    """当前请求解析得到的用户与租户：须同时满足 JWT 有效且 user_tenants 存在成员关系。"""
+
+    user: User
+    tenant_id: str
+
+
+async def get_tenant_context(
+    authorization: str | None = Header(None),
+    x_tenant_id: str | None = Header(None, alias="X-Tenant-Id"),
+    db: AsyncSession = Depends(get_db),
+) -> TenantUserContext:
+    """
+    HR / 租户级知识库接口依赖：必须登录，且请求头携带 X-Tenant-Id；
+    校验用户是否属于该租户（docs/01 multi-hr）。
+    """
+    user = await _get_user_from_token(authorization, db)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    if not x_tenant_id or not str(x_tenant_id).strip():
+        raise HTTPException(status_code=400, detail="缺少请求头 X-Tenant-Id")
+    tid = str(x_tenant_id).strip()
+    r = await db.execute(
+        select(UserTenant).where(
+            UserTenant.user_id == user.id,
+            UserTenant.tenant_id == tid,
+        )
+    )
+    if r.scalar_one_or_none() is None:
+        raise HTTPException(status_code=403, detail=TENANT_FORBIDDEN)
+    return TenantUserContext(user=user, tenant_id=tid)

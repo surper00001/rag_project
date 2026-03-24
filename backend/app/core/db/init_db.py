@@ -18,6 +18,14 @@ from app.models import (
     UserProfile,
     UserTag,
     UserTagEdge,
+    Tenant,
+    UserTenant,
+    HrJobDescription,
+    HrRubric,
+    HrCandidate,
+    HrResume,
+    HrEvaluation,
+    HrCandidateStatusHistory,
 )
 from app.core.vector.pgvector_store import EmbeddingVector  # noqa: F401
 

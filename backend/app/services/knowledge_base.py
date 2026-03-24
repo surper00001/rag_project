@@ -7,9 +7,11 @@ from app.core.vector.pgvector_store import PgVectorStore
 from app.models.knowledge import KnowledgeBase, KnowledgeDocument, DocumentChunk
 
 
-async def create_knowledge_base(db: AsyncSession, name: str) -> KnowledgeBase:
-    """创建新知识库。"""
-    kb = KnowledgeBase(name=name)
+async def create_knowledge_base(
+    db: AsyncSession, name: str, tenant_id: str
+) -> KnowledgeBase:
+    """在指定租户下创建新知识库（tenant_id 来自 X-Tenant-Id 与成员校验）。"""
+    kb = KnowledgeBase(name=name, tenant_id=tenant_id)
     db.add(kb)
     await db.flush()
     return kb

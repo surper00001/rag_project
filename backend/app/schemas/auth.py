@@ -32,7 +32,24 @@ class RegisterRequest(BaseModel):
     )
     # bcrypt 明文密码有效长度上限为 72 bytes（超过会被截断或直接报错），这里直接限制避免 500
     password: str = Field(..., min_length=6, max_length=72, description="密码，6～72 位")
-    email: EmailStr | None = Field(None, description="邮箱，可选（若填写需为合法邮箱）")
+    email: EmailStr = Field(..., description="邮箱，必填（需先完成验证码校验）")
+    email_code: str = Field(..., min_length=4, max_length=12, description="邮箱验证码")
+    captcha_token: str = Field("", description="人机验证 token（Turnstile），未配置时可为空")
+
+
+class SendEmailCodeRequest(BaseModel):
+    """发送邮箱验证码请求"""
+
+    email: EmailStr = Field(..., description="邮箱地址")
+    scene: str = Field(..., min_length=2, max_length=32, description="验证码场景，如 register/login")
+    captcha_token: str = Field("", description="人机验证 token（Turnstile），未配置时可为空")
+
+
+class EmailCodeLoginRequest(BaseModel):
+    """邮箱验证码登录请求"""
+
+    email: EmailStr = Field(..., description="邮箱地址")
+    code: str = Field(..., min_length=4, max_length=12, description="邮箱验证码")
     captcha_token: str = Field("", description="人机验证 token（Turnstile），未配置时可为空")
 
 

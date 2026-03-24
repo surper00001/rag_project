@@ -57,8 +57,25 @@ hooks/                   # 自定义 hooks（如 useChat、useApi）
 - `npm run build` — 构建
 - `npm run start` — 生产启动
 - `npm run lint` — ESLint
+- `npm run typecheck` — TypeScript 类型检查
+- `npm run test` — Vitest 单测
+- `npm run check:deps` — Query/UI 关键依赖检查
+- `npm run check:styles` — 高冲突样式库检查
+- `npm run check` — deps + styles + lint + typecheck + test + build 一键检查
 - `npm run format` — Prettier 格式化
 - `npm run format:check` — 检查格式
+
+## 工程化文档
+
+- `docs/engineering/baseline-audit.md`
+- `docs/engineering/architecture-boundaries.md`
+- `docs/engineering/design-system.md`
+- `docs/engineering/data-layer.md`
+- `docs/engineering/query-governance.md`
+- `docs/engineering/query-ssr-csr-contract.md`
+- `docs/engineering/quality-gates.md`
+- `docs/engineering/feature-scaffold.md`
+- `docs/engineering/ui-libraries-no-conflict.md`
 
 ## 更多
 

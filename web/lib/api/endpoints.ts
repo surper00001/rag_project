@@ -16,4 +16,6 @@ export const endpoints = {
   /** 当前用户画像与标签（需登录） */
   profile: "/api/v1/me/profile",
   tagOptions: "/api/v1/me/tags/options",
+  hrTask: (taskId: string) => `/api/v1/hr/tasks/${taskId}`,
+  knowledgeTask: (taskId: string) => `/api/v1/knowledge/tasks/${taskId}`,
 } as const;
